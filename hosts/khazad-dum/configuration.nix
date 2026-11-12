@@ -34,6 +34,7 @@
       "wifi/cirdan" = { };
       "wifi/la-maison-du-bonheur" = { };
       "attic/builder" = { };
+      "attic/khazad-dum" = { };
     };
     templates = {
       # nix's default netrc-file. Owned by the user because client-side nix
@@ -45,6 +46,20 @@
         content = ''
           machine nix.nerds.casa
           password ${config.sops.placeholder."attic/builder"}
+        '';
+      };
+      # Pull and push on the `builder` cache, for `attic push`. Minted for this
+      # host, expires 2027-11-16; the infra repo keeps the same token in
+      # gitops/nix/attic/secrets/workstations.enc.yaml.
+      "attic-config" = {
+        owner = "datahearth";
+        path = "${config.users.users.datahearth.home}/.config/attic/config.toml";
+        content = ''
+          default-server = "homelab"
+
+          [servers.homelab]
+          endpoint = "https://nix.nerds.casa"
+          token = "${config.sops.placeholder."attic/khazad-dum"}"
         '';
       };
       "wifi-cirdan-env".content = "WIFI_CIRDAN_PSK=${config.sops.placeholder."wifi/cirdan"}";

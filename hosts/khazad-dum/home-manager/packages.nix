@@ -22,6 +22,7 @@
     brightnessctl
     wl-clipboard
     sops
+    attic-client
     docker-compose
     docker-buildx
 
