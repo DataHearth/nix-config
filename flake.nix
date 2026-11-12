@@ -164,17 +164,6 @@
                   nixpkgs.overlays = [
                     (_self: super: {
                       jj-lsp = inputs'.jj-lsp.packages.default;
-                      # nixpkgs' ccusage 20.0.37 makes zstd-sys probe pkg-config
-                      # for libzstd but never puts zstd in buildInputs, so the
-                      # build panics. The assert fails once nixpkgs adds it; then
-                      # delete this.
-                      ccusage = super.ccusage.overrideAttrs (
-                        old:
-                        assert !builtins.elem super.zstd old.buildInputs;
-                        {
-                          buildInputs = old.buildInputs ++ [ super.zstd ];
-                        }
-                      );
                       # qmd's wrapper hard-`--set`s LD_LIBRARY_PATH, so the Vulkan
                       # loader and the NixOS driver path are invisible to the
                       # prebuilt node-llama-cpp Vulkan addon (`libvulkan.so.1 =>
@@ -253,31 +242,6 @@
                           '';
                           meta.mainProgram = "spotify";
                         };
-                      # fw-fanctrl polls `ectool temps all` once a second (the
-                      # sleep(1) in FanController.run; fanSpeedUpdateFrequency only
-                      # gates the duty write, not the read). ectool prints a
-                      # "Sensor N disabled" line per disabled sensor on stderr, and
-                      # this is the one ectool call that does not redirect it --
-                      # is_on_ac right below it passes stderr=DEVNULL. The daemon's
-                      # own --silent does not reach a subprocess's inherited stderr,
-                      # so journald logs one line per second under the unit: 67% of
-                      # this machine's journal. Still unfixed on upstream main,
-                      # where the same asymmetry survived the port to framework_tool.
-                      # The replacement can't detect an upstream fix that puts
-                      # stderr= on its own line: the pattern would still match and
-                      # inject a duplicate keyword, a SyntaxError only at daemon
-                      # start. So the build refuses once the call carries stderr.
-                      fw-fanctrl = super.fw-fanctrl.overrideAttrs (old: {
-                        postPatch = (old.postPatch or "") + ''
-                          f=src/fw_fanctrl/hardwareController/EctoolHardwareController.py
-                          if sed -n '/"ectool temps all",/,/)/p' "$f" | grep -q stderr; then
-                            echo "fw-fanctrl: upstream now redirects stderr of ectool temps; drop the override" >&2
-                            exit 1
-                          fi
-                          substituteInPlace "$f" \
-                            --replace-fail '"ectool temps all",' '"ectool temps all", stderr=subprocess.DEVNULL,'
-                        '';
-                      });
                     })
                   ];
                 }

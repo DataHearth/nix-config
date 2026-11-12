@@ -59,7 +59,7 @@
   };
 
   # Framework 16 fan control. nixpkgs' hardware.fw-fanctrl owns the systemd
-  # service (fw-ectool drives the EC) and the suspend hook; our config is merged
+  # service (framework_tool drives the EC) and the suspend hook; our config is merged
   # onto fw-fanctrl's shipped defaults, so every stock strategy (lazy, medium,
   # agile, deaf…) stays selectable at runtime with `fw-fanctrl use <name>`.
   # Every curve here holds a flat floor and only ramps above it: anything past
@@ -70,7 +70,7 @@
   # `fw-fanctrl reset`.
   hardware.fw-fanctrl = {
     enable = true;
-    config = {
+    settings = {
       defaultStrategy = "stand"; # on AC
       strategyOnDischarging = "lap-cool"; # on battery
       strategies = {
@@ -194,12 +194,19 @@
   #
   # The module builds that file in a `let` inside its `config` block, so there is
   # no option to reference — the merge below has to mirror hardware/fw-fanctrl.nix
-  # by hand. Keeping the derivation name "custom.json" identical to the module's
-  # makes the two evaluate to the same store path, so this symlink resolves to the
-  # exact file the running daemon has open rather than a copy that could drift.
-  environment.etc."fw-fanctrl/config.json".source = (pkgs.formats.json { }).generate "custom.json" (
-    lib.recursiveUpdate (builtins.fromJSON (builtins.readFile "${config.hardware.fw-fanctrl.package}/share/fw-fanctrl/config.json")) config.hardware.fw-fanctrl.config
-  );
+  # by hand (the keepDefaultStrategies = true branch). Keeping the derivation
+  # names ("user.json", "config.json") and the jq invocation identical to the
+  # module's makes the two evaluate to the same store path, so this symlink
+  # resolves to the exact file the running daemon has open rather than a copy
+  # that could drift.
+  environment.etc."fw-fanctrl/config.json".source =
+    let
+      cfg = config.hardware.fw-fanctrl;
+      userConfig = (pkgs.formats.json { }).generate "user.json" cfg.settings;
+    in
+    pkgs.runCommand "config.json" { } ''
+      ${lib.getExe pkgs.jq} -s '.[0] * .[1]' ${cfg.package}/share/fw-fanctrl/config.json ${userConfig} >$out
+    '';
 
   virtualisation = {
     docker = {
