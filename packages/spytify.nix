@@ -20,16 +20,16 @@
 
 buildGoModule (finalAttrs: {
   pname = "spytify";
-  version = "2.0.0-alpha.7";
+  version = "2.0.2";
 
   src = fetchFromGitHub {
     owner = "spytify";
     repo = "spytify";
     tag = finalAttrs.version;
-    hash = "sha256-1ZO7KsLv2ZibDY/SS19tVr4/jiMaiq4I9lai0msibEQ=";
+    hash = "sha256-fPkWgZ9v7TwZQaAO1ROn8Jw//J8JhQPBYNm4EuVrmLQ=";
   };
 
-  vendorHash = "sha256-gAkyij3F2x8hVBU2NvJmgBRMZn0dO7Rm5y2P9k7MBMQ=";
+  vendorHash = "sha256-MO49RbljH8bjkwxrl0ufeRKbOEqzCfol7csHhnQEgzQ=";
 
   subPackages = [
     "cmd/spytifyd"
