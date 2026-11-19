@@ -71,6 +71,7 @@
     };
     gpg.enable = true;
     home-manager.enable = true;
+    streamline-player.enable = true;
     zoxide.enable = true;
     qmd = {
       enable = true;

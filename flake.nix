@@ -42,6 +42,10 @@
     # pin. A different bun rewrites that tree and the build fails on a hash
     # mismatch we cannot fix from here.
     qmd.url = "github:tobi/qmd";
+    # Deliberately not following our nixpkgs: the app builds with the Rust and
+    # pnpm its own lock pins, and its pnpm dependencies are a fixed-output
+    # derivation hashed with that pnpm.
+    streamline-player.url = "github:Streamline-HQ/streamline-player";
   };
 
   outputs =
@@ -57,6 +61,7 @@
       disko,
       lanzaboote,
       qmd,
+      streamline-player,
       devshell,
       ...
     }:
@@ -158,6 +163,7 @@
                     zen-browser.homeModules.beta
                     nix-index-database.homeModules.nix-index
                     qmd.homeModules.default
+                    streamline-player.homeModules.default
                   ];
                 }
                 {
