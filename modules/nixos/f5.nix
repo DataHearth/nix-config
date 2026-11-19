@@ -83,7 +83,12 @@ in
     # on tun0: replies are visible in tcpdump but never delivered to the socket
     # (ICMP InMsgs +0, conntrack invalid +0 — a plain nftables input drop, and
     # ping only succeeds with the ruleset flushed). Trusting tun0 admits it.
-    networking.firewall.trustedInterfaces = [ "tun0" ];
+    # tailscale0 stands in for tailscaled's own accept rule while
+    # f5-tailscale-netfilter has its netfilter switched off.
+    networking.firewall.trustedInterfaces = [
+      "tun0"
+      "tailscale0"
+    ];
 
     # The F5 client overwrites /etc/resolv.conf with corporate-only nameservers
     # that NXDOMAIN public domains. Tools using glibc/NSS (curl, xh) go through
@@ -150,6 +155,53 @@ in
               "~airbus.corp" "~airbus-v.corp" "~intra.corp" "~aero.bombardier.net"
           '';
         };
+      };
+
+      # tailscaled's netfilter rules drop every packet sourced from
+      # 100.64.0.0/10 that did not arrive on tailscale0, which kills the VPN's
+      # replies from 100.96.0.0/12 (corporate DNS included). Switch them off
+      # exactly while svpn runs and the main table routes part of that range
+      # elsewhere. The svpn check keeps GlobalProtect, which also owns a tun0,
+      # from ever switching them off.
+      # Level-triggered on purpose: the wanted mode is recomputed on every
+      # route event and at least every 30s, so a missed event, a crashed VPN
+      # or a `tailscale set` from elsewhere self-corrects.
+      services.f5-tailscale-netfilter = lib.mkIf config.services.tailscale.enable {
+        description = "Turn Tailscale netfilter off while the F5 VPN routes CGNAT space";
+        wantedBy = [ "tailscaled.service" ];
+        bindsTo = [ "tailscaled.service" ];
+        after = [ "tailscaled.service" ];
+        path = [
+          pkgs.iproute2
+          pkgs.procps
+          pkgs.tailscale
+          pkgs.jq
+        ];
+        serviceConfig = {
+          Restart = "always";
+          RestartSec = 5;
+          ExecStopPost = "${pkgs.tailscale}/bin/tailscale set --netfilter-mode=on";
+        };
+        script = ''
+          set -o pipefail
+          reconcile() {
+            if pgrep -x svpn >/dev/null &&
+              [ -n "$(ip -4 route show table main root 100.64.0.0/10)" ]; then
+              want=off wantpref=0
+            else
+              want=on wantpref=2
+            fi
+            if [ "$(tailscale debug prefs | jq .NetfilterMode)" != "$wantpref" ]; then
+              tailscale set --netfilter-mode="$want"
+              echo "netfilter-mode=$want"
+            fi
+          }
+          ip -4 monitor route | while :; do
+            reconcile
+            # read: 0 = route event, >128 = 30s timeout, else monitor died.
+            read -r -t 30 _ || [ $? -gt 128 ] || exit 1
+          done
+        '';
       };
     };
   };
