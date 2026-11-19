@@ -23,6 +23,9 @@
       enable = true;
       useRoutingFeatures = "client";
       openFirewall = true;
+      # tailscale-dns in network.nix owns tailscale0's resolver; the tailnet
+      # global nameserver would otherwise fight it every netmap update.
+      extraSetFlags = [ "--accept-dns=false" ];
     };
 
     udisks2.enable = true;

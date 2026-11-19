@@ -52,7 +52,7 @@
             };
             ipv4 = {
               method = "auto";
-              dns = "192.168.1.102";
+              dns = "192.168.1.106";
               ignore-auto-dns = "true";
             };
             ipv6 = {
@@ -82,7 +82,7 @@
             };
             ipv4 = {
               method = "auto";
-              dns = "192.168.1.102";
+              dns = "192.168.1.106";
               ignore-auto-dns = "true";
             };
             ipv6 = {
@@ -113,9 +113,12 @@
     };
   };
 
-  # Route all DNS through the tailnet PiHole (100.109.226.49) while the
-  # Tailscale backend is Running. MagicDNS is disabled; PiHole resolves both
-  # tailnet and public names.
+  # Route all DNS through dns-vpn-telltale (the tailnet face of the telltale
+  # resolver) while the Tailscale backend is Running. MagicDNS is disabled;
+  # telltale resolves both tailnet and public names.
+  # dns-vpn-telltale is the infra repo's pre-cutover test release
+  # (gitops/coredns-vpn/values-telltale.yaml); once the cutover removes it,
+  # switch back to dns-vpn, which will forward to telltale by then.
   # Track the backend state, not tailscaled.service's lifetime: `tailscale
   # down` stops the backend but leaves the daemon (and anything bound to it)
   # running, which used to strand a stale `~.` catch-all pointing at an
@@ -142,7 +145,7 @@
       while :; do
         state="$(tailscale status --json | jq -r .BackendState)"
         if [ "$state" = "Running" ]; then
-          resolvectl dns tailscale0 100.109.226.49
+          resolvectl dns tailscale0 100.86.183.48
           resolvectl domain tailscale0 "~."
         elif [ "$last" = "Running" ] || [ -z "$last" ]; then
           resolvectl revert tailscale0
