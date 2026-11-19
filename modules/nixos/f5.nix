@@ -117,10 +117,14 @@ in
 
     # Run the routing/DNS fix when svpn brings tun0 up. Configures per-link DNS
     # in resolved so F5 internal names resolve while public DNS keeps working.
-    # Also re-pin tailnet routes (the f5-fix /12 overlaps the tailnet, so the
-    # /32s must be (re)asserted whenever tun0 appears).
+    #
+    # The VPN pushes 100.96.0.0/12 dev tun0, inside Tailscale's 100.64.0.0/10.
+    # While tun0 is up, tailnet peers in 100.96-100.111 lose their /32 in
+    # Tailscale's table 52 and route into the tunnel. Pinning them back never
+    # stuck, so there is no workaround here: keep peers that matter below
+    # 100.96 (Tailscale console, Edit machine IPv4).
     services.udev.extraRules = ''
-      ACTION=="add", SUBSYSTEM=="net", KERNEL=="tun0", TAG+="systemd", ENV{SYSTEMD_WANTS}="f5-fix.service f5-tailscale-routes.service"
+      ACTION=="add", SUBSYSTEM=="net", KERNEL=="tun0", TAG+="systemd", ENV{SYSTEMD_WANTS}="f5-fix.service"
     '';
 
     systemd = {
@@ -144,34 +148,6 @@ in
             # DNS and NXDOMAINs. Re-check this list if Airbus changes DNS_SPLIT0.
             ${pkgs.systemd}/bin/resolvectl domain tun0 \
               "~airbus.corp" "~airbus-v.corp" "~intra.corp" "~aero.bombardier.net"
-          '';
-        };
-      };
-
-      # F5's pushed 100.96.0.0/12 (added by f5-fix) is a subset of Tailscale's
-      # 100.64.0.0/10 CGNAT range, so any tailnet peer in 100.96-100.111 gets
-      # hijacked onto tun0 (incl. the PiHole resolver, which breaks tailnet DNS).
-      # Pin every such peer to tailscale0 with a /32 — longest prefix beats the
-      # /12. Runs on tailscale startup and whenever tun0 appears (udev rule above).
-      services.f5-tailscale-routes = {
-        description = "Pin tailnet routes overlapping the F5 100.96.0.0/12 to tailscale0";
-        wantedBy = [ "tailscaled.service" ];
-        after = [ "tailscaled.service" ];
-        serviceConfig = {
-          Type = "oneshot";
-          ExecStart = pkgs.writeShellScript "f5-tailscale-routes" ''
-            # Self + every peer IP, kept to IPv4 tailnet addresses whose second
-            # octet is 96-111 (i.e. inside F5's 100.96.0.0/12); leave the rest.
-            ${pkgs.tailscale}/bin/tailscale status --json \
-              | ${pkgs.jq}/bin/jq -r '
-                  [.Self, (.Peer[]?)]
-                  | .[].TailscaleIPs[]?
-                  | select(startswith("100."))
-                  | select((split(".")[1] | tonumber) >= 96 and (split(".")[1] | tonumber) <= 111)
-                ' \
-              | while read -r ip; do
-                  ${pkgs.iproute2}/bin/ip route replace "$ip/32" dev tailscale0
-                done
           '';
         };
       };
