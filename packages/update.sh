@@ -10,6 +10,7 @@
 #   claude-code    [version]   refresh claude-code-manifest.json   (default: latest)
 #   claude-desktop [version]   bump version + both .deb hashes      (default: latest in apt index)
 #   f5vpn-ng                   re-prefetch the latest linux_f5vpn.x86_64.deb
+#   spytify        [version]   bump version + src and vendor hashes (default: latest GitHub release)
 #
 # f5vpn-ng tracks a fixed "latest" URL on Airbus's portal, so it takes no
 # version argument.
@@ -21,6 +22,12 @@ cd "$(dirname "${BASH_SOURCE[0]}")"
 prefetch_sri() {
   nix store prefetch-file --json "$1" \
     | sed -n 's/.*"hash":"\([^"]*\)".*/\1/p'
+}
+
+# Echo the tag of a GitHub repo's latest release.
+latest_release() {
+  curl -fsSL "https://api.github.com/repos/$1/releases/latest" \
+    | sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p'
 }
 
 # Read the SHA256 hex from the apt Packages stanza (on stdin) whose Version is $1.
@@ -88,21 +95,64 @@ update_f5vpn_ng() {
   echo "f5vpn-ng: hash updated to $sri (check the .deb's Version: against f5vpn-ng.nix)"
 }
 
+# Echo the SRI hash nix reports for a fixed-output attribute of the
+# khazad-dum package set whose hash has been blanked. path: rather than the
+# git flake, so files jj hasn't exported yet are seen.
+fod_hash() {
+  local log sri
+  if log=$(nix build --no-link --impure --expr \
+    "(builtins.getFlake \"path:$(dirname "$PWD")\").nixosConfigurations.khazad-dum.pkgs.$1" 2>&1); then
+    echo "$1: built with an empty hash, expected a mismatch" >&2
+    exit 1
+  fi
+  sri=$(sed -n 's/.*got: *\(sha256-[^ ]*\).*/\1/p' <<<"$log")
+  if [ -z "$sri" ]; then
+    echo "$log" >&2
+    echo "$1: no hash mismatch in the build output above" >&2
+    exit 1
+  fi
+  echo "$sri"
+}
+
+update_spytify() {
+  local version="${1:-$(latest_release spytify/spytify)}"
+  if grep -q "version = \"$version\";" spytify.nix; then
+    echo "spytify: already up to date"
+    return
+  fi
+  local src_sri
+  src_sri=$(nix store prefetch-file --unpack --json \
+    "https://github.com/spytify/spytify/archive/refs/tags/$version.tar.gz" \
+    | sed -n 's/.*"hash":"\([^"]*\)".*/\1/p')
+  # An empty vendorHash makes buildGoModule fail and print the real one.
+  sed -i \
+    -e "s/version = \"[^\"]*\";/version = \"$version\";/" \
+    -e "s|^    hash = \"sha256-[^\"]*\"|    hash = \"$src_sri\"|" \
+    -e "s|vendorHash = \"[^\"]*\"|vendorHash = \"\"|" \
+    spytify.nix
+  local vendor_sri
+  vendor_sri=$(fod_hash spytify.goModules)
+  sed -i "s|vendorHash = \"\"|vendorHash = \"$vendor_sri\"|" spytify.nix
+  echo "spytify: bumped to $version (postPatch --replace-fail lines may need a look)"
+}
+
 case "${1:-}" in
   all)
     update_claude_code
     update_claude_desktop ""
     update_f5vpn_ng
+    update_spytify
     ;;
   claude-code)    update_claude_code    "${2:-}" ;;
   claude-desktop) update_claude_desktop "${2:-}" ;;
   f5vpn-ng)       update_f5vpn_ng ;;
+  spytify)        update_spytify        "${2:-}" ;;
   "" | -h | --help | help)
-    sed -n '4,15p' "$0"
+    sed -n '4,16p' "$0"
     ;;
   *)
     echo "unknown package: ${1:-}" >&2
-    echo "  known: all, claude-code, claude-desktop, f5vpn-ng" >&2
+    echo "  known: all, claude-code, claude-desktop, f5vpn-ng, spytify" >&2
     exit 1
     ;;
 esac
