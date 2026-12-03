@@ -31,8 +31,8 @@ let
     default = [ ];
     example = [
       [
-        "spotify"
-        "org.spytify.ui"
+        "zen-beta"
+        "chromium-browser"
       ]
     ];
     description = ''

@@ -10,7 +10,7 @@
 #   claude-code    [version]   refresh claude-code-manifest.json   (default: latest)
 #   claude-desktop [version]   bump version + both .deb hashes      (default: latest in apt index)
 #   f5vpn-ng                   re-prefetch the latest linux_f5vpn.x86_64.deb
-#   spytify        [version]   bump version + src and vendor hashes (default: latest GitHub release)
+#   flacora        [version]   bump version + src and cargo hashes  (default: latest GitHub release)
 #
 # f5vpn-ng tracks a fixed "latest" URL on Airbus's portal, so it takes no
 # version argument.
@@ -114,26 +114,27 @@ fod_hash() {
   echo "$sri"
 }
 
-update_spytify() {
-  local version="${1:-$(latest_release spytify/spytify)}"
-  if grep -q "version = \"$version\";" spytify.nix; then
-    echo "spytify: already up to date"
+update_flacora() {
+  local version="${1:-$(latest_release spotbye/Flacora)}"
+  version="${version#v}"
+  if grep -q "version = \"$version\";" flacora.nix; then
+    echo "flacora: already up to date"
     return
   fi
   local src_sri
   src_sri=$(nix store prefetch-file --unpack --json \
-    "https://github.com/spytify/spytify/archive/refs/tags/$version.tar.gz" \
+    "https://github.com/spotbye/Flacora/archive/refs/tags/v$version.tar.gz" \
     | sed -n 's/.*"hash":"\([^"]*\)".*/\1/p')
-  # An empty vendorHash makes buildGoModule fail and print the real one.
+  # An empty cargoHash makes the vendor fetch fail and print the real one.
   sed -i \
     -e "s/version = \"[^\"]*\";/version = \"$version\";/" \
-    -e "s|^    hash = \"sha256-[^\"]*\"|    hash = \"$src_sri\"|" \
-    -e "s|vendorHash = \"[^\"]*\"|vendorHash = \"\"|" \
-    spytify.nix
-  local vendor_sri
-  vendor_sri=$(fod_hash spytify.goModules)
-  sed -i "s|vendorHash = \"\"|vendorHash = \"$vendor_sri\"|" spytify.nix
-  echo "spytify: bumped to $version (postPatch --replace-fail lines may need a look)"
+    -e "s|^    hash = \"[^\"]*\"|    hash = \"$src_sri\"|" \
+    -e "s|cargoHash = \"[^\"]*\"|cargoHash = \"\"|" \
+    flacora.nix
+  local cargo_sri
+  cargo_sri=$(fod_hash flacora.cargoDeps)
+  sed -i "s|cargoHash = \"\"|cargoHash = \"$cargo_sri\"|" flacora.nix
+  echo "flacora: bumped to $version"
 }
 
 case "${1:-}" in
@@ -141,18 +142,18 @@ case "${1:-}" in
     update_claude_code
     update_claude_desktop ""
     update_f5vpn_ng
-    update_spytify
+    update_flacora
     ;;
   claude-code)    update_claude_code    "${2:-}" ;;
   claude-desktop) update_claude_desktop "${2:-}" ;;
   f5vpn-ng)       update_f5vpn_ng ;;
-  spytify)        update_spytify        "${2:-}" ;;
+  flacora)        update_flacora        "${2:-}" ;;
   "" | -h | --help | help)
     sed -n '4,16p' "$0"
     ;;
   *)
     echo "unknown package: ${1:-}" >&2
-    echo "  known: all, claude-code, claude-desktop, f5vpn-ng, spytify" >&2
+    echo "  known: all, claude-code, claude-desktop, f5vpn-ng, flacora" >&2
     exit 1
     ;;
 esac
