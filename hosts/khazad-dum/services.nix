@@ -45,6 +45,11 @@
       # password + fingerprint unlock.
       hyprlock = { };
 
+      # pam_fprintd is `sufficient` and sits before pam_gnome_keyring, so a
+      # fingerprint login ends the stack without a password and the keyring
+      # stays locked.
+      login.fprintAuth = false;
+
       # Skip the fingerprint prompt for sudo while on AC, falling straight through
       # to the password prompt. Evaluated live at every sudo via pam_exec: on AC
       # the guard exits 0 and success=1 jumps over the fprintd line; on battery it
