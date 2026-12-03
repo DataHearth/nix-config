@@ -12,11 +12,16 @@
   };
 
   # GNOME desktop session is not used; keep only the supporting plumbing the
-  # Hyprland session relies on -- these two plus programs.dconf above.
-  # (gnome-keyring is enabled in greetd.nix, udisks2 in services.nix, and the
-  # xdg portals come from programs.hyprland.)
+  # Hyprland session relies on -- these plus programs.dconf above.
+  # (udisks2 is in services.nix, and the xdg portals come from
+  # programs.hyprland.)
   security.polkit.enable = true; # for the polkit-gnome agent (systemd.nix)
-  services.upower.enable = true; # battery status for the bar / notifications
+  services = {
+    upower.enable = true; # battery status for the bar / notifications
+    # Kept out of greetd.nix so it survives switching display managers;
+    # upstream also wires pam `login`, so a TTY login unlocks it too.
+    gnome.gnome-keyring.enable = true;
+  };
 
   nixos_modules = {
     # The Yeti's own USB connector is intermittent (see the module): this only
@@ -35,7 +40,7 @@
       ];
     };
 
-    greetd.enable = true;
+    greetd.enable = false;
 
     # Also owns services.gvfs for trash/mounts and the GTK file chooser.
     nautilus = {
