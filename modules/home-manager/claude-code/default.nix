@@ -107,6 +107,60 @@ let
     text = builtins.readFile ./jj-workspace.sh;
   };
 
+  zellijTabTitle = pkgs.writeShellApplication {
+    name = "claude-zellij-tab-title";
+    runtimeInputs = [
+      config.programs.zellij.package
+      pkgs.jq
+      pkgs.coreutils
+    ];
+    bashOptions = [
+      "nounset"
+      "pipefail"
+    ];
+    text = builtins.readFile ./zellij-tab-title.sh;
+  };
+
+  zellijResurrect = pkgs.writeShellApplication {
+    name = "claude-zellij-resurrect";
+    runtimeInputs = [
+      config.programs.zellij.package
+      pkgs.jq
+      pkgs.coreutils
+    ];
+    bashOptions = [
+      "nounset"
+      "pipefail"
+    ];
+    text = builtins.readFile ./zellij-resurrect.sh;
+  };
+
+  zellijResurrectHook = [
+    {
+      hooks = [
+        {
+          type = "command";
+          command = lib.getExe zellijResurrect;
+        }
+      ];
+    }
+  ];
+
+  zellijHooks = lib.optionalAttrs config.home_modules.zellij.enable {
+    SessionStart = zellijResurrectHook;
+    SessionEnd = zellijResurrectHook;
+    Stop = [
+      {
+        hooks = [
+          {
+            type = "command";
+            command = lib.getExe zellijTabTitle;
+          }
+        ];
+      }
+    ];
+  };
+
   # Only wire the devShell loader when direnv is actually configured.
   devShellHooks = lib.optionalAttrs config.home_modules.direnv.enable {
     SessionStart = [
@@ -254,48 +308,53 @@ in
               command = lib.getExe statusline;
               hideVimModeIndicator = true;
             };
-            hooks = {
-              PreToolUse = [
-                {
-                  matcher = "Bash";
-                  hooks = [
-                    {
-                      type = "command";
-                      command = lib.getExe nixRunGuard;
-                    }
-                    {
-                      type = "command";
-                      command = lib.getExe cdGuard;
-                    }
-                    {
-                      type = "command";
-                      command = lib.getExe bgOutputGuard;
-                    }
-                  ];
-                }
-              ];
-              WorktreeCreate = [
-                {
-                  hooks = [
-                    {
-                      type = "command";
-                      command = lib.getExe jjWorkspace;
-                    }
-                  ];
-                }
-              ];
-              WorktreeRemove = [
-                {
-                  hooks = [
-                    {
-                      type = "command";
-                      command = lib.getExe jjWorkspace;
-                    }
-                  ];
-                }
-              ];
-            }
-            // devShellHooks;
+            # Concatenated per event, not `//`: devShellHooks and zellijHooks
+            # both hook SessionStart.
+            hooks = lib.zipAttrsWith (_: lib.concatLists) [
+              {
+                PreToolUse = [
+                  {
+                    matcher = "Bash";
+                    hooks = [
+                      {
+                        type = "command";
+                        command = lib.getExe nixRunGuard;
+                      }
+                      {
+                        type = "command";
+                        command = lib.getExe cdGuard;
+                      }
+                      {
+                        type = "command";
+                        command = lib.getExe bgOutputGuard;
+                      }
+                    ];
+                  }
+                ];
+                WorktreeCreate = [
+                  {
+                    hooks = [
+                      {
+                        type = "command";
+                        command = lib.getExe jjWorkspace;
+                      }
+                    ];
+                  }
+                ];
+                WorktreeRemove = [
+                  {
+                    hooks = [
+                      {
+                        type = "command";
+                        command = lib.getExe jjWorkspace;
+                      }
+                    ];
+                  }
+                ];
+              }
+              devShellHooks
+              zellijHooks
+            ];
           };
           merged = lib.recursiveUpdate defaults cfg.settings;
           userPermissions = cfg.settings.permissions or { };
@@ -309,6 +368,12 @@ in
             allow = defaults.permissions.allow ++ (userPermissions.allow or [ ]);
             deny = defaults.permissions.deny ++ (userPermissions.deny or [ ]);
           };
+          # Same trap per hook event: a host that hooks an event the module
+          # also hooks would replace the module's list.
+          hooks = lib.zipAttrsWith (_: lib.concatLists) [
+            defaults.hooks
+            (cfg.settings.hooks or { })
+          ];
         };
       context = composedContext;
       agentsDir = ./agents;

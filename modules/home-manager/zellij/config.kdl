@@ -59,22 +59,18 @@ keybinds clear-defaults=true {
       bind "Alt f" { ToggleFocusFullscreen; }
 
       // === Session ===
-      // LaunchOrFocus, not LaunchPlugin: LaunchPlugin spawns a fresh plugin
-      // instance per press, and dismissing the pane never unloads it. Each
-      // surviving instance polls every session's session-metadata.kdl, so the
-      // plugin-exec threads' CPU grows superlinearly with the press count
-      // (measured: 5 instances 11%, 9 -> 47%, 13 -> 223%). Only a server
-      // restart clears it.
-      //
-      // in_place, not floating: a floating plugin pane makes the whole
-      // floating layer visible, so every pane hidden with "Alt z" comes back
-      // with it — zellij has no way to show one floating pane on its own.
-      bind "Alt s" {
-          LaunchOrFocusPlugin "session-manager" {
-              in_place true
-              move_to_focused_tab true
-          }
-      }
+      // ToggleSessionCard, not a LaunchPlugin/LaunchOrFocusPlugin binding:
+      // - LaunchPlugin spawns a fresh session-manager per press and dismissing
+      //   the pane never unloads it. Each surviving instance polls every
+      //   session's session-metadata.kdl, so the plugin-exec threads' CPU
+      //   grows superlinearly (measured: 5 instances 11%, 9 -> 47%,
+      //   13 -> 223%) until the server restarts.
+      // - in_place replaces the pane it is opened from, so Enter on that
+      //   pane's inbox entry cannot find it and the tab closes (0.46.0).
+      // The card is a floating pane: opening it also brings back panes hidden
+      // with "Alt z".
+      bind "Alt s" { ToggleSessionCard; }
+      bind "Alt a" { GoToNextAttention; }
 
       // === Layout/resize (you have these) ===
       bind "Alt +" { Resize "Increase"; }
@@ -220,7 +216,6 @@ keybinds clear-defaults=true {
         bind "Alt =" { Resize "Increase"; }
         bind "Alt [" { PreviousSwapLayout; }
         bind "Alt ]" { NextSwapLayout; }
-        bind "Alt f" { ToggleFloatingPanes; }
         bind "Alt h" { MoveFocusOrTab "left"; }
         bind "Alt i" { MoveTab "left"; }
         bind "Alt j" { MoveFocus "down"; }

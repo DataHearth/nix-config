@@ -1,0 +1,16 @@
+layout {
+    default_tab_template {
+        children
+        pane size=1 borderless=true {
+            plugin location="compact-bar"
+        }
+    }
+
+    // direnv exec, not a bare "claude": zellij spawns the command itself, so
+    // no shell hook ever loads the project's devShell for it.
+    tab name="Agent" focus=true {
+        pane command="direnv" {
+            args "exec" "." "claude"
+        }
+    }
+}
