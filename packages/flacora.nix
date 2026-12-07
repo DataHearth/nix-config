@@ -28,20 +28,21 @@
   nss,
   pango,
   systemd,
+  ffmpeg-headless,
 }:
 
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "flacora";
-  version = "1.0.4";
+  version = "1.0.5";
 
   src = fetchFromGitHub {
     owner = "spotbye";
     repo = "Flacora";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-zg4v2BGyZJzqT/teIsES6Tm5bEr/yvbJXxKnaPx0wYc=";
+    hash = "sha256-MvTCqUM4Blu8MK4n8rHGVUJL3RL/4gMbqYsha2xtJLo=";
   };
 
-  cargoHash = "sha256-pX4nbI+5ro6rpHHlQRNz/kVNv5n7jTg6WTg6WHQ4uVg=";
+  cargoHash = "sha256-3SXv0hhrVnRqcgW1tW+5+EJIW63EhP1EJ1JgZZJNv4c=";
 
   # rune-text and rune-fx include_bytes! fonts and shaders from the sibling
   # `rune` crate by its workspace path (../rune), but the cargo vendor dir
@@ -73,7 +74,9 @@ rustPlatform.buildRustPackage (finalAttrs: {
     # Browser-backed extensions download CloakBrowser, a stock FHS Chromium, into
     # ~/.local/share/flacora/cloakbrowser and run it through nix-ld; these are its
     # NEEDED libs. The env reaches it through the extension processes.
-    wrapProgram $out/bin/flacora --prefix NIX_LD_LIBRARY_PATH : ${
+    wrapProgram $out/bin/flacora \
+      --prefix PATH : ${lib.makeBinPath [ ffmpeg-headless ]} \
+      --prefix NIX_LD_LIBRARY_PATH : ${
       lib.makeLibraryPath [
         alsa-lib
         at-spi2-core
