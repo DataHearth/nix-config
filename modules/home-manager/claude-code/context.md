@@ -39,15 +39,56 @@ Consult it before running unfamiliar jj commands. Skill loading is
 progressive — load a reference file only when the task actually calls
 for that area (revset construction, conflict resolution, etc.).
 
-Claude Code's worktree isolation (`isolation: "worktree"`, `--worktree`)
-creates jj workspaces here, not git worktrees. An agent running in one
-has no `.git`; it seals its work with `jj describe -m` and reports the
-change ID in its final message, because the workspace is forgotten when
-it exits and the ID is how the spawning session finds the commit.
-Gitignored entries over 10 MB in the source checkout (dependency trees,
+Claude Code's worktree tools (`EnterWorktree`, `isolation: "worktree"`,
+`--worktree`) create jj workspaces here, through `claude-jj-workspace`.
+A subagent running in an isolated one seals its work with
+`jj describe -m` and reports the change ID in its final message: the
+workspace label is gone once it exits, and the ID is how the spawning
+session finds the commit. Gitignored entries over 10 MB in the source checkout (dependency trees,
 build output, scratch data) are not copied into the workspace;
 `.jj/skipped-ignored` lists them with the source path, so copy one over
 when the task needs it.
+
+## A session that writes works in its own workspace
+
+Several sessions run against the same repository at the same time, and
+the root checkout is where the user works. A session that edits files in
+it collides with both. So, in a jj repository, before the first edit to a
+repository file, call `EnterWorktree` with a short name for the task. The
+workspace starts from `trunk()`, not from the root's working copy.
+
+This does not apply to a session that only reads (questions, review,
+diagnosis), to a session already running in a workspace, to files
+outside the repository (memory, scratch under `/tmp`), or when the user
+says to work in place. In a repository without jj, work in place and say
+so.
+
+- The root's unpushed revisions and uncommitted edits are not in the
+  workspace. When the task builds on a sealed revision that is not on
+  trunk yet, move onto it with `jj new <rev>`. Never build on the root's
+  `@`: it is the user's unfinished work and changes under you.
+- Everything runs from the workspace: builds, tests, the throwaway
+  instance used to verify. The user's dev server watches the root and
+  will not see the change.
+- Subagents work in the session's workspace. Give one its own
+  (`isolation: "worktree"`) only when several write in parallel.
+
+When the task is done, seal each change with `jj describe -m`, report
+the change IDs, and stop: the user reviews before anything reaches the
+root. Once they say to land it:
+
+1. `ExitWorktree` with `action: "keep"`, which returns the session to
+   the root.
+2. `claude-jj-workspace remove <name>`. The commits survive; only the
+   directory and the workspace label go.
+3. From the root, `jj rebase -r '<first>::<last>' -B @`. The work lands
+   under the root's working copy and the user's edits stay on top.
+
+Step 3 runs from the root and nowhere else. Run from the workspace, the
+same rebase rewrites the root's `@` behind its back: the root goes
+stale, its `@` comes back divergent, and edits jj had not snapshotted
+yet end up parked in a sibling commit. If the rebase reports a conflict,
+say so and leave the resolution to the user's call.
 
 Permitted git exceptions, and nothing beyond them (jj has no equivalent):
 - `git ls-remote` (query a remote without fetching) and `git check-ignore`

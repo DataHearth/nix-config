@@ -43,8 +43,10 @@ without `.env` and friends and behaves differently from the original.
 sessions call the same helper through `WorktreeCreate` / `WorktreeRemove`
 hooks:
 
-- The workspace is based on `@` of the session that spawned it: the agent
-  sees the in-progress work, including edits not yet described.
+- A subagent's workspace (named `agent-<id>`) is based on `@` of the
+  session that spawned it: the agent sees the in-progress work, including
+  edits not yet described. Any other workspace made through the hook
+  (`EnterWorktree`, `--worktree`) is based on `trunk()`.
 - On removal the hook snapshots, forgets the workspace and deletes the
   directory. **The agent's commit survives** in the repo, unlabelled; a
   workspace with no changes leaves nothing behind.
@@ -135,12 +137,43 @@ There is no `-w`/`--workspace` flag.
 
 Forgetting drops the `<name>@` label, not the commit.
 
+## A session's own workspace
+
+A session that edits a repository does it in a workspace it enters with
+`EnterWorktree` (the rule is in the global CLAUDE.md). The hook bases it
+on `trunk()`, or on `@-` in a repository with no remote, where `trunk()`
+is the empty root commit.
+
+Landing happens after the user has reviewed and said so, in this order:
+
+```
+ExitWorktree  action: "keep"             # session is back in the root
+claude-jj-workspace remove <name>        # commits survive by change ID
+jj rebase -r '<first>::<last>' -B @      # from the root: under its @
+```
+
+- `ExitWorktree` with `action: "remove"` refuses a hook-made workspace
+  ("Could not verify worktree state") unless `discard_changes` is set;
+  `keep` followed by the helper needs no such override.
+- `-B @` inserts the work between the root's `@` and its parents, so
+  the user's uncommitted edits stay on top and their files appear in the
+  root at once.
+- Removing before landing is the safe order. The other way round, the
+  rebase leaves the workspace stale; the helper updates it before
+  snapshotting, but there is nothing left there worth keeping.
+
 ## Gotchas
 
-- **Only the original workspace is colocated.** Added ones have `.jj` and
-  no `.git`. Tools that shell out to git — including `gh pr create`,
-  which reads the current branch — fail there; run them from the main
-  workspace, or pass `--repo OWNER/REPO --head <bookmark>`.
+- **Every workspace is a git worktree too** (jj 0.47 with `git.colocate`,
+  which is on here): it has a `.git` file next to `.jj`. Nix resolves a
+  flake there as `git+file`, so only tracked files reach the store, as in
+  the root.
+- **Land from the root, never from the workspace.** `jj rebase … -B
+  default@` run inside a workspace rewrites the root's `@` without
+  snapshotting it first. The root then reports a stale working copy, and
+  `jj workspace update-stale` brings its `@` back divergent, with the
+  edits made since its last jj command parked in a sibling commit. Run
+  from the root, the same rebase snapshots first and nothing diverges.
 - **Never nest a workspace in the repo tree** (e.g. `.claude/worktrees/`).
   git inside it walks up and silently acts on the *main* checkout, and
   Claude Code refuses such a directory for isolation. jj itself copes:

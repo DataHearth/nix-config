@@ -179,11 +179,19 @@ made with `claude-jj-workspace add <name> [base]` / `remove <name>` rather
 than a bare `jj workspace add`: the helper puts them under
 `~/.claude/workspaces/<repo>/<name>` and copies every gitignored file
 (`.env`, kubeconfigs…) except regenerable output. Claude Code's worktree
-isolation (`isolation: "worktree"`, `--worktree`) runs the same helper,
-basing the workspace on the spawning session's `@`.
+tools (`EnterWorktree`, `isolation: "worktree"`, `--worktree`) run the
+same helper: a session's workspace starts from `trunk()`, a subagent's
+from the spawning session's `@`.
 
+- **A session that writes works in its own workspace** (`EnterWorktree`
+  before the first edit) and lands in the root only once the user says
+  so: `ExitWorktree` keep, `claude-jj-workspace remove <name>`, then
+  **from the root** `jj rebase -r '<first>::<last>' -B @`. Rule and
+  reasons are in the global CLAUDE.md; details in
+  `references/workspaces.md`.
 - Another workspace's `@` is the revset `<name>@`; there is no `-w` flag.
-- Added workspaces have no `.git`: git and `gh` don't work inside them.
+- Each workspace is also a git worktree (jj 0.47, `git.colocate`), so
+  `gh` and git-based flakes work inside it.
 - **As an isolated agent**, finish with `jj describe -m "…"` on your work
   and put its change ID in your final message; the workspace label is
   gone once you exit, so the ID is how your work gets found.

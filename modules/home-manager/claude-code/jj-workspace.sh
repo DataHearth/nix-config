@@ -12,9 +12,8 @@
 # repo without jj gets no isolation at all: creation fails loudly rather than
 # falling back to git.
 #
-# Workspaces live outside the repo. A secondary jj workspace has no .git, so
-# one nested in the colocated tree resolves to the main checkout under git and
-# Claude Code refuses it.
+# Workspaces live outside the repo. With `git.colocate` (jj 0.47) each one is
+# also a git worktree, so git, gh and Nix's git flake fetcher work inside it.
 #
 # Only the last stdout line of WorktreeCreate is read, as the workspace path;
 # everything else goes to stderr.
@@ -34,9 +33,7 @@ root="$HOME/.claude/workspaces"
 # it came from (.env, kubeconfigs, credential dirs, an ignored flake.nix or
 # CLAUDE.md). Entries over this size are dependency trees, build output and
 # scratch data: they are listed in .jj/skipped-ignored instead, for the agent
-# to copy on demand. Besides the copy time, a workspace has no .git, so
-# `use flake` loads it as a path: flake and copies the whole tree, ignored
-# files included, into the store.
+# to copy on demand.
 #
 # The size is apparent, not on-disk: a sparse file costs nothing to cp but Nix
 # reads every byte of it.
@@ -109,6 +106,9 @@ remove() {
   # Snapshot first so unsnapshotted edits land in the workspace's commit,
   # which outlives `forget`; deleting the directory then loses nothing.
   if [ -d "$dir/.jj" ]; then
+    # Landing the workspace's commits from another workspace rebases its @
+    # and leaves it stale, and a stale working copy refuses to snapshot.
+    jj -R "$dir" workspace update-stale >&2
     jj -R "$dir" util snapshot >&2
     jj -R "$dir" workspace forget >&2
   fi
@@ -116,13 +116,26 @@ remove() {
 }
 
 hook() {
-  local input cwd
+  local input cwd name base
   input=$(cat)
   case "$(jq -r '.hook_event_name' <<<"$input")" in
     WorktreeCreate)
       cwd=$(jq -r '.cwd // empty' <<<"$input")
       cd "${cwd:-$PWD}" || exit 1
-      create "$(jq -r '.name' <<<"$input")" @
+      name=$(jq -r '.name' <<<"$input")
+      # A subagent continues its parent session's unfinished work, so it
+      # starts on that session's @. A session starts from trunk: sessions
+      # run in parallel, and one based on another's @ is rewritten under it
+      # every time that one amends. Without a remote trunk() is root(), an
+      # empty tree, hence the fallback.
+      case "$name" in
+        agent-*) base=@ ;;
+        *)
+          base='trunk()'
+          [ -n "$(jj log --no-graph -r 'trunk() ~ root()' -T 'commit_id')" ] || base=@-
+          ;;
+      esac
+      create "$name" "$base"
       ;;
     WorktreeRemove)
       remove "$(jq -r '.worktree_path' <<<"$input")"
