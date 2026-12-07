@@ -311,6 +311,7 @@ in
           };
         };
       context = composedContext;
+      agentsDir = ./agents;
       skills = {
         jj = ./skills/jj;
       }

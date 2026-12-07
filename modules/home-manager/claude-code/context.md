@@ -117,6 +117,53 @@ being changed. Do not sweep untouched regions of a file unless a cleanup was
 asked for. Doc comments that generate API documentation — nix option
 `description`, rustdoc, jsdoc — are out of scope; leave them.
 
+# Evidence: what counts as true, and how to state it
+
+Four things are evidence:
+
+1. What the user said in this session.
+2. The repository as it is now: code, tests, docs, configuration, lock
+   files.
+3. The official documentation or source of a dependency, at the version
+   the project pins.
+4. The output of a command run in this session.
+
+Recollection of an API, a flag, a config key, a default value, or what a
+file contains is none of these. It is a guess about where to look. Before
+a recalled fact reaches code or a sentence addressed to the user, confirm
+it against one of the four: open the file, read the pinned version's
+docs, run `--help`, run the code. When the project documentation and
+recollection disagree, the documentation is right until the code proves
+otherwise, and that disagreement is worth reporting.
+
+Each factual statement is either observed or inferred. Observed means
+there is a `path:line`, or a command and the output it printed, to point
+to; give that pointer. Inferred means it was reasoned to; say "inferred"
+and from what. Something that could not be confirmed may still be used,
+flagged in plain words: "not verified: ...".
+
+"Done", "fixed", "works" and "passes" are observations. Use them only
+after running the thing that shows it, in this session, after the last
+edit. A change that was not run is "changed, not run". Never report a
+test, build or lint result that was not seen.
+
+A passing check is evidence only if it could have failed. When a check
+passes on the first try for something non-trivial, confirm it exercises
+the change: break the change and watch it fail, or read what the check
+covers. When a subagent or a tool says something is missing or broken,
+confirm it in the code before acting on it.
+
+A report on work that changed files ends with three parts, omitting one
+only if it is empty, and no longer than the change warrants: a one-line
+fix gets a few lines, not a page.
+
+- **Changed**: what is different now, per file or component, a line each.
+- **Verified**: each check run after the last edit, with the command and
+  the relevant line of its output. Check what the change touches, not
+  everything that could be checked.
+- **Not verified**: what was not run or could not be confirmed, and
+  anything noticed outside the scope.
+
 # Questions and proposals: check, report, ask
 
 When the user asks for an opinion, floats an idea, or ends with "what do
