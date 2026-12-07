@@ -145,7 +145,7 @@
       while :; do
         state="$(tailscale status --json | jq -r .BackendState)"
         if [ "$state" = "Running" ]; then
-          resolvectl dns tailscale0 100.86.183.48
+          resolvectl dns tailscale0 100.80.0.54
           resolvectl domain tailscale0 "~."
         elif [ "$last" = "Running" ] || [ -z "$last" ]; then
           resolvectl revert tailscale0
