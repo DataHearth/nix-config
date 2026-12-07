@@ -10,7 +10,7 @@ This repository contains the NixOS and Home Manager configuration for a single m
 - **OS**: NixOS (migrated from Arch Linux)
 - **Hardware**: Framework 16" laptop (AMD 7040, nixos-hardware module)
 - **WM/DE**: Hyprland, GNOME
-- **Display Manager**: greetd running ReGreet, hosted under a throwaway Hyprland so the greeter can be pinned to the internal panel
+- **Display Manager**: none, login is on the TTY (`nixos_modules.greetd.enable = false`); the greetd/ReGreet module is kept but disabled
 - **Configuration**: Full NixOS system with Home Manager integration
 - **Package Channel**: nixpkgs-unstable
 - **Disk**: LUKS + ext4
@@ -32,6 +32,7 @@ This repository contains the NixOS and Home Manager configuration for a single m
   - `home-manager/packages.nix` - Package list
   - `home-manager/services.nix` - User services configuration
   - `home-manager/root.nix` - Home Manager config for the root user
+  - `home-manager/claude-auto-mode.nix` - Claude Code auto mode classifier rules, imported by `home-manager/modules.nix`
 
 ## Common Commands
 
@@ -96,13 +97,15 @@ nix-config/
 │           ├── modules.nix
 │           ├── packages.nix
 │           ├── services.nix
-│           └── root.nix
+│           ├── root.nix
+│           └── claude-auto-mode.nix
 ├── modules/              # Shared modules
 │   ├── home-manager/    # Home Manager modules (options under home_modules.<name>)
 │   │   ├── alacritty.nix, atuin.nix, bat.nix, battery-notify.nix
 │   │   ├── chromium.nix, direnv.nix, elephant.nix, git.nix
 │   │   ├── jujutsu.nix, okular.nix, power-profile.nix, ssh.nix, starship.nix
-│   │   ├── theme.nix, walker.nix, yazi.nix, zen-browser.nix, zsh.nix
+│   │   ├── theme.nix, walker.nix, watermarks-remover.nix, yazi.nix
+│   │   ├── zen-browser.nix, zsh.nix
 │   │   ├── claude-code/, hyprland/, neovim/, swaync/, waybar/, zellij/
 │   │   └── default.nix  # Module aggregator
 │   └── nixos/           # NixOS system modules
@@ -132,7 +135,7 @@ Available modules in `modules/nixos/` (options under `nixos_modules.<name>`):
 - **blue-yeti.nix**: Blue Yeti USB microphone recovery tooling
 - **claude-desktop-cowork.nix**: Claude Desktop Cowork support (nix-ld, libglvnd)
 - **f5.nix**: F5 VPN client and split-tunnel setup
-- **greetd.nix**: Display manager running ReGreet on the internal panel, gnome-keyring PAM integration
+- **greetd.nix**: Display manager running ReGreet on the internal panel (currently disabled)
 - **nautilus.nix**: Nautilus file manager
 - **nh.nix**: nh build/switch utility
 - **nix-builder.nix**: Offloading nix builds to a remote builder
@@ -159,6 +162,7 @@ Available modules in `modules/home-manager/`:
 - **swaync/**: Notification daemon
 - **theme.nix**: Catppuccin Macchiato theme (centralized via catppuccin/nix)
 - **walker.nix**: Walker application launcher
+- **watermarks-remover.nix**: watermarks-remover HTTP service backing the remove-ai-marks Claude Code skill
 - **waybar/**: Waybar status bar
 - **yazi.nix**: Yazi file manager
 - **zellij/**: Terminal multiplexer
