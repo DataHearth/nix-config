@@ -1,4 +1,5 @@
 # Claude Code Stop hook: name the zellij tab after the session title.
+# Called with "reset" (SessionStart after /clear), drop that name again.
 #
 # Zellij already shows the title Claude Code sets on the pane; tabs have no
 # such auto-naming. Only tabs still carrying a default/agent name, or one this
@@ -17,6 +18,21 @@ pane=$(timeout 2 zellij action list-panes -t -j |
   jq -c --argjson id "$ZELLIJ_PANE_ID" \
     'first(.[] | select(.is_plugin == false and .id == $id))')
 [ -n "$pane" ] || exit 0
+
+if [ "${1:-}" = reset ]; then
+  # Not undo-rename-tab: it restores the name before the last rename, which is
+  # the title of the conversation before this one (0.46.0).
+  default=$(jq -r --arg marker "$marker" \
+    'select(.tab_name | startswith($marker)) | "Tab #\(.tab_position + 1)"' <<<"$pane")
+  if [ -n "$default" ]; then
+    timeout 2 zellij action rename-tab --tab-id "$(jq -r '.tab_id' <<<"$pane")" "$default"
+  fi
+  # /clear leaves the old conversation's title on the pane, and the next Stop
+  # would copy it straight back onto the tab. A hook has no tty, so Claude
+  # Code emits the sequence for us.
+  jq -nc '{terminalSequence: "\u001b]2;\u0007"}'
+  exit 0
+fi
 
 name=$(jq -r --arg marker "$marker" --argjson max "$max_len" '
   select(.title != "")

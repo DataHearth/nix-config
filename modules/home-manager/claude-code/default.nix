@@ -147,7 +147,17 @@ let
   ];
 
   zellijHooks = lib.optionalAttrs config.home_modules.zellij.enable {
-    SessionStart = zellijResurrectHook;
+    SessionStart = zellijResurrectHook ++ [
+      {
+        matcher = "clear";
+        hooks = [
+          {
+            type = "command";
+            command = "${lib.getExe zellijTabTitle} reset";
+          }
+        ];
+      }
+    ];
     SessionEnd = zellijResurrectHook;
     Stop = [
       {
@@ -157,6 +167,40 @@ let
             command = lib.getExe zellijTabTitle;
           }
         ];
+      }
+    ];
+  };
+
+  notify = pkgs.writeShellApplication {
+    name = "claude-notify";
+    # hyprctl is left to PATH: outside Hyprland it is absent, the focus test
+    # fails and the notification is sent, which is the right fallback.
+    runtimeInputs = [
+      config.programs.zellij.package
+      pkgs.jq
+      pkgs.coreutils
+      pkgs.libnotify
+    ];
+    bashOptions = [
+      "nounset"
+      "pipefail"
+    ];
+    text = builtins.readFile ./notify.sh;
+  };
+
+  notifyHook = [
+    {
+      type = "command";
+      command = lib.getExe notify;
+    }
+  ];
+
+  notifyHooks = {
+    Stop = [ { hooks = notifyHook; } ];
+    Notification = [
+      {
+        matcher = "permission_prompt|elicitation_dialog";
+        hooks = notifyHook;
       }
     ];
   };
@@ -354,6 +398,7 @@ in
               }
               devShellHooks
               zellijHooks
+              notifyHooks
             ];
           };
           merged = lib.recursiveUpdate defaults cfg.settings;
