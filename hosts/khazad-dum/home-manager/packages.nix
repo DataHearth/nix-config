@@ -48,31 +48,7 @@
       '';
       inherit (signal-desktop) meta;
     })
-    (
-      # Discord 1.0.171 dropped the legacy module updater, so the modules nixpkgs
-      # stages under ~/.config/discord/<ver>/modules are never loaded ("Cannot find
-      # module 'discord_desktop_core'"). Backport of NixOS/nixpkgs#596428; the
-      # assert fails once that lands in nixos-unstable, then delete this block.
-      let
-        d = discord.override { commandLineArgs = "--ozone-platform=wayland"; };
-      in
-      d.override {
-        unwrappedDiscord = d.unwrappedDiscord.overrideAttrs (
-          old:
-          assert !lib.hasInfix "localModulesRoot" (old.postInstall or "");
-          {
-            nativeBuildInputs = old.nativeBuildInputs ++ [ jq ];
-            postInstall = (old.postInstall or "") + ''
-              for app in $out/opt/*/; do
-                jq --arg root "''${app}modules" '. + { disableUpdater: true, localModulesRoot: $root }' \
-                  "$app/resources/build_info.json" > build_info.json
-                install -m444 build_info.json "$app/resources/build_info.json"
-              done
-            '';
-          }
-        );
-      }
-    )
+    (discord.override { commandLineArgs = "--ozone-platform=wayland"; })
     vlc
     rquickshare
     proton-authenticator
