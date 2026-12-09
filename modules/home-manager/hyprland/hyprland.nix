@@ -246,19 +246,7 @@ in
 
   config = lib.mkIf cfg.enable {
     home.packages = [
-      # nwg-displays 0.4.3 is the first release that writes monitors.lua /
-      # workspaces.lua (loaded below via require); nixpkgs is still on 0.4.1.
-      (lib.mkIf cfg.display_manager (
-        pkgs.nwg-displays.overrideAttrs (_: {
-          version = "0.4.3";
-          src = pkgs.fetchFromGitHub {
-            owner = "nwg-piotr";
-            repo = "nwg-displays";
-            tag = "v0.4.3";
-            hash = "sha256-f7x6PTsND0eprhqvIdkZdHujcCbkJnqoXIKeE0O/YPE=";
-          };
-        })
-      ))
+      (lib.mkIf cfg.display_manager pkgs.nwg-displays)
     ];
 
     # The Hyprland portal only implements ScreenCast/Screenshot/GlobalShortcuts;

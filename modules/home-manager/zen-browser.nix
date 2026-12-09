@@ -103,10 +103,6 @@ in
 
           "zen.view.use-single-toolbar" = false;
 
-          # Fractional scaling breaks extension popups on wlroots compositors
-          # (bugzilla#1849109). Disable until upstream fix lands.
-          "widget.wayland.fractional-scale.enabled" = false;
-
           "signon.rememberSignons" = false;
           "signon.autofillForms" = false;
           "browser.formfill.enable" = false;
