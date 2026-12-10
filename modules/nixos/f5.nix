@@ -151,8 +151,16 @@ in
             # boundaries, so "~airbus.corp" does NOT cover airbus-v.corp — every
             # split domain has to be listed explicitly or it resolves via public
             # DNS and NXDOMAINs. Re-check this list if Airbus changes DNS_SPLIT0.
+            #
+            # The ELB name is not in DNS_SPLIT0. Apps under
+            # applications.c23f-prod2.aws.cloud.airbus.corp (ecaccreditation)
+            # CNAME to it, and resolved routes each CNAME hop on its own: without
+            # the entry the last hop goes to public DNS, which answers with the
+            # ALB's unroutable 10.116.x addresses instead of the 100.104.x ones
+            # the corporate servers return.
             ${pkgs.systemd}/bin/resolvectl domain tun0 \
-              "~airbus.corp" "~airbus-v.corp" "~intra.corp" "~aero.bombardier.net"
+              "~airbus.corp" "~airbus-v.corp" "~intra.corp" "~aero.bombardier.net" \
+              "~internal-europe-p-alb-nqqq0ausbwxg-1950960777.eu-west-1.elb.amazonaws.com"
           '';
         };
       };
