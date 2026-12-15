@@ -81,16 +81,16 @@
   cowork ? true,
 }:
 let
-  version = "18.57950.2";
+  version = "19.28495.1";
   base = "https://downloads.claude.ai/claude-desktop/apt/stable/pool/main/c/claude-desktop";
   srcs = {
     x86_64-linux = fetchurl {
       url = "${base}/claude-desktop_${version}_amd64.deb";
-      sha256 = "de426079f44620487d159b368d3129ebd6bd88d9756ef9dceb4104896dbbb8f4";
+      sha256 = "ee0369ee509df6869a6181ea3cf25d0815a8fb802899ab5951b262e468f5b011";
     };
     aarch64-linux = fetchurl {
       url = "${base}/claude-desktop_${version}_arm64.deb";
-      sha256 = "31e3682f1c9a5ec2eb8f299c0ea2c36787c7522f10679a0d7f8e354abb4e215f";
+      sha256 = "a86f623df99609d518b9bb9faa5b306c3af6e7f6aaf6708650a7d3ce5b52224b";
     };
   };
 in
