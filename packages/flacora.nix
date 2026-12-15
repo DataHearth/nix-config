@@ -34,16 +34,16 @@
 
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "flacora";
-  version = "1.0.5";
+  version = "1.0.8";
 
   src = fetchFromGitHub {
     owner = "spotbye";
     repo = "Flacora";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-MvTCqUM4Blu8MK4n8rHGVUJL3RL/4gMbqYsha2xtJLo=";
+    hash = "sha256-9clk7eKY9ZjNWVU2FU6yMkN4ehUqEenrcLoB7Odx/io=";
   };
 
-  cargoHash = "sha256-3SXv0hhrVnRqcgW1tW+5+EJIW63EhP1EJ1JgZZJNv4c=";
+  cargoHash = "sha256-XVkgIKKTanfDV6xC2wDg5B+FtMav4Z0pZDUCZ4XbGcc=";
 
   # rune-text and rune-fx include_bytes! fonts and shaders from the sibling
   # `rune` crate by its workspace path (../rune), but the cargo vendor dir
