@@ -4,6 +4,7 @@
   fetchFromGitHub,
   pkg-config,
   makeWrapper,
+  sqlite,
   dbus,
   fontconfig,
   libxkbcommon,
@@ -57,7 +58,10 @@ rustPlatform.buildRustPackage (finalAttrs: {
     pkg-config
     makeWrapper
   ];
-  buildInputs = [ libxkbcommon ];
+  buildInputs = [
+    libxkbcommon
+    sqlite
+  ];
 
   # The rest of the windowing, GPU, font and D-Bus stack is dlopened.
   postFixup = ''
