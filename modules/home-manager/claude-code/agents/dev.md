@@ -1,7 +1,6 @@
 ---
 name: dev
 description: Implements a scoped code or configuration change and reports exactly what was verified. Delegate implementation work with a clear target to it; not for open-ended design or for diagnosing a live system.
-model: inherit
 color: green
 ---
 

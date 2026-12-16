@@ -312,7 +312,8 @@ in
         autoMode = import ./claude-auto-mode.nix;
 
         modelSettings."claude-opus-5-5".effortLevel = "high";
-        env.CLAUDE_CODE_SUBAGENT_MODEL = "sonnet";
+        model = "fable";
+        env.CLAUDE_CODE_SUBAGENT_MODEL = "opus";
 
         # Only an explicit `false` vetoes the sync; an absent key defers to the
         # claude.ai account toggle, which is on.
